@@ -2,16 +2,16 @@ import mysql.connector
 mydbint=mysql.connector.connect(host='localhost',user='root',password='12345678')
 mycursor=mydbint.cursor()
 
-try: #check if database exists or not, if not create a new database
+try:#check if database exists or not, if not create a new database
     mycursor.execute("CREATE DATABASE car_rental")
     print("Database created successfully")
 except:
     print("Database already exists")
-    mycursor.execute("USE car_rental")
+mycursor.execute("USE car_rental")
 
 try: #check if table exists or not, if not create a new table
-    mycursor.execute("CREATE TABLE car (eno INT primary key, make VARCHAR(255), year INT, brand VARCHAR(255), price INT, qnty INT)") 
-    mycursor.execute("CREATE TABLE member (Mno int primary key,Mname varchar(255),Tel int ,Age int ,Car_no int)")
+    mycursor.execute("CREATE TABLE IF NOT EXISTS car (car_no INT PRIMARY KEY, make VARCHAR(255), year INT, brand VARCHAR(255), price INT, qnty INT)")
+    mycursor.execute("CREATE TABLE IF NOT EXISTS member (member_no INT PRIMARY KEY, name VARCHAR(255), phone VARCHAR(15), age INT, car_no INT)")    
     print("Table created successfully")
 except:
     print("Table already exists")
@@ -19,6 +19,7 @@ except:
 
 
 def main_menu(): # main menu function
+    print("--------------------------------")
     print("welcome to car rental Mangement system")
     print("choose your option")
     print("--------------------------------")
@@ -32,13 +33,11 @@ def main_menu(): # main menu function
     print("7. view report's") # not sure
     print("8. Exit")
     print("--------------------------------")
-
     try:
         choice = int(input("Enter your choice: "))
     except:
         print("Invalid input. Please enter a number.")
         main_menu()
-
     print("You selected option: ", choice)
     print("--------------------------------")
 
@@ -85,7 +84,7 @@ def add_data():
     print("1. Add a new member")
     print("2. Add a new car")
     print("3. Back to main menu")
-    choice = input("Enter your choice: ")
+    choice = int(input("Enter your choice: "))
 
     if choice == 1:
         add_member()
@@ -99,40 +98,33 @@ def add_data():
 
 def add_member():#function to add a new member
     print("Add a new member")
-    member_no = input("Enter member number: ")
+    member_no = int(input("Enter member number: "))
     name = input("Enter member name: ")
     phone = input("Enter member phone number: ")
-    age = input("Enter member Age: ")
-    car_no = input("Enter member car number: ")
-
-    try:
-        query= "INSERT INTO car_rental.member (member_no, name, phone, age , car_no)"
-        val = (member_no, name, phone, age, car_no)
-        mycursor.execute(query, val)
-        mydbint.commit()
-        main_menu()
-    except:
-        print("Error occurred while adding member")
-        main_menu()
+    age = int(input("Enter member Age: "))
+    car_no = int(input("Enter member car number: "))
+    query = "INSERT INTO car_rental.member (member_no, name, phone, age, car_no) VALUES (%s, %s, %s, %s, %s)"
+    val = (member_no, name, phone, age, car_no)
+    mycursor.execute(query, val)
+    mydbint.commit()
+    print("Member added successfully")
+    main_menu()
+    
 
 def add_car(): #function to add a new car
     print("Add a new car")
-    car_no = input("Enter car number: ")
+    car_no = int(input("Enter car number: "))
     make = input("Enter car make: ")
-    year = input("Enter car year: ")
+    year = int(input("Enter car year: "))
     brand = input("Enter car brand: ")
-    price = input("Enter Price: ")
-    qnty = input("Enter number of cars: ")
+    price = int(input("Enter Price: "))
+    qnty = int(input("Enter number of cars: "))
+    query = "INSERT INTO car_rental.car (car_no, make, year, brand, price, qnty) VALUES (%s, %s, %s, %s, %s, %s)"
+    val = (car_no, make, year, brand, price, qnty)
+    mycursor.execute(query, val)
+    mydbint.commit()
+    main_menu()
 
-    try:
-        query= "INSERT INTO car_rental.car (car_no, make, year, brand, price, qnty)"
-        val = (car_no, make, year, brand, price, qnty)
-        mycursor.execute(query, val)
-        mydbint.commit()
-        main_menu()
-    except:
-        print("Error occurred while adding car")
-        main_menu()
 
 
 
@@ -142,7 +134,7 @@ def search(): #function to search for a member or car
     print("1. Search for a member")
     print("2. Search for a car")
     print("3. Back to main menu")
-    choice = input("Enter your choice: ")
+    choice = int(input("Enter your choice: "))
 
     if choice == 1:
         search_member()
@@ -156,7 +148,7 @@ def search(): #function to search for a member or car
 
 def search_member(): #function to search for a member
     print("Search for a member")
-    member_no = input("Enter member number: ")
+    member_no = int(input("Enter member number: "))
     query = "SELECT * FROM car_rental.member WHERE member_no = %s"
     val = (member_no,)
     mycursor.execute(query, val)
@@ -169,7 +161,7 @@ def search_member(): #function to search for a member
 
 def search_car(): #function to search for a car
     print("Search for a car")
-    car_no = input("Enter car number: ")
+    car_no = int(input("Enter car number: "))
     query = "SELECT * FROM car_rental.car WHERE car_no = %s"
     val = (car_no,)
     mycursor.execute(query, val)
@@ -185,8 +177,16 @@ def search_car(): #function to search for a car
 #option 3 (rent a car) function to rent a car
 def rent_car(): #function to rent a car
     print("Rent a car")
-    member_no = input("Enter member number: ")
-    car_no = input("Enter car number: ")
+    member_no = int(input("Enter member number: "))
+
+    mycursor.execute("SELECT member_no FROM car_rental.member WHERE member_no = %s", (member_no,)) # checks wether user exists or not
+    if mycursor.fetchone():
+        print("Member verified successfully")
+    else:
+        print("Member does not exist. Please register first.")
+        return
+    
+    car_no = int(input("Enter car number: "))
     query = "SELECT * FROM car_rental.car WHERE car_no = %s"
     val = (car_no,)
     mycursor.execute(query, val)
@@ -212,8 +212,17 @@ def rent_car(): #function to rent a car
 #option 4 (return a car) function to return a car with bill
 def return_car(): #function to return a car
     print("Return a car")
-    member_no = input("Enter member number: ")
-    car_no = input("Enter car number: ")
+    member_no = int(input("Enter member number: "))
+    car_no = int(input("Enter car number: "))
+    query = "SELECT * FROM car_rental.member WHERE member_no = %s"
+    val = (member_no,)
+    mycursor.execute(query, val)
+    result = mycursor.fetchone()
+    if result:
+        print("Member found: ", result)
+    else:
+        print("Member not found")
+        return
     query = "SELECT * FROM car_rental.car WHERE car_no = %s"
     val = (car_no,)
     mycursor.execute(query, val)
@@ -237,7 +246,7 @@ def return_car(): #function to return a car
 #option 5 (update member details) function to update member details
 def update_member(): #function to update member details
     print("Update member details")
-    member_no = input("Enter member number: ")
+    member_no = int(input("Enter member number: "))
     query = "SELECT * FROM car_rental.member WHERE member_no = %s"
     val = (member_no,)
     mycursor.execute(query, val)
@@ -246,8 +255,8 @@ def update_member(): #function to update member details
         print("Member found: ", result)
         name = input("Enter new member name: ")
         phone = input("Enter new member phone number: ")
-        age = input("Enter new member Age: ")
-        car_no = input("Enter new member car number: ")
+        age = int(input("Enter new member Age: "))
+        car_no = int(input("Enter new member car number: "))
         query = "UPDATE car_rental.member SET name = %s, phone = %s, age = %s, car_no = %s WHERE member_no = %s"
         val = (name, phone, age, car_no, member_no)
         mycursor.execute(query, val)
